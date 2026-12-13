@@ -32,7 +32,14 @@ namespace PhysioClinicalAdvice
                     var ctx = new CardiacContext
                     {
                         Alive = body.alive,
-                        AtropineAvailable = AdvicePlugin.IsPluginLoaded(AdvicePlugin.NeuroModGuid),
+                        // Atropine exists in every NeurologyOverhaulMod build (it registers the
+                        // "atropine" liquid); fall back to the plugin GUID when the registry is unreadable.
+                        AtropineAvailable = DrugAvailability.Has("atropine")
+                                            || AdvicePlugin.IsPluginLoaded(AdvicePlugin.NeuroModGuid),
+                        // Cardiac V1.1.0+ only; V1.0.0 has no dose-staged dopamine liquid.
+                        DopamineAvailable = DrugAvailability.Has("dopamine"),
+                        NitroprussideAvailable = DrugAvailability.Has("sodiumnitroprusside"),
+                        VasopressinAvailable = DrugAvailability.Has("vasopressin"),
                         MyocardialIschemia = ischemia
                     };
                     advice = CardiacAdvice.Evaluate(in state, in ctx);

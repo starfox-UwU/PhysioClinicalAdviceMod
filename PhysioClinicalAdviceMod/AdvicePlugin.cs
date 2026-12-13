@@ -27,7 +27,7 @@ namespace PhysioClinicalAdvice
     {
         public const string PluginGuid = "com.casualties.physio.advice";
         public const string PluginName = "Physio Clinical Advice";
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "1.0.2";
 
         internal const string CardiacModGuid = "com.casualties.realistic.ecg";
         internal const string NeuroModGuid = "com.casualties.neurology.overhaul";

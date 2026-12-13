@@ -153,6 +153,33 @@ namespace PhysioAdviceVerifier
 
             var dead = new CardiacContext { Alive = false };
             Check("Dead patient", CardiacAdvice.Evaluate(default, in dead), AdviceSeverity.Critical, "无生命体征", "停止给药");
+
+            // ---- old/new build compatibility: cardiac 1.0.x has no dose-staged dopamine liquid ----
+            var legacy = CardiacContext.LegacyBuild;
+            var legacyHypoperfusion = CardiacAdvice.Evaluate(
+                new CardiacState
+                {
+                    Rhythm = CardiacRhythm.NormalSinus,
+                    HeartRateBpm = 96f,
+                    MeanArterialPressure = 48f,
+                    CardiacOutputLpm = 2.8f
+                }, in legacy);
+            Check("Legacy 1.0.x hypoperfusion uses epinephrine", legacyHypoperfusion,
+                AdviceSeverity.Warning, "灌注不足", "肾上腺素");
+            Assert("Legacy 1.0.x advice never names the missing dopamine liquid",
+                !legacyHypoperfusion.Action.Contains("多巴胺"), legacyHypoperfusion.Action);
+
+            var noNitro = CardiacContext.Default;
+            noNitro.NitroprussideAvailable = false;
+            Check("Crisis without nitroprusside falls back", CardiacAdvice.Evaluate(
+                new CardiacState
+                {
+                    Rhythm = CardiacRhythm.NormalSinus,
+                    HeartRateBpm = 104f,
+                    SystolicBp = 205f,
+                    MeanArterialPressure = 150f,
+                    CardiacOutputLpm = 7.2f
+                }, in noNitro), AdviceSeverity.Warning, "高血压危象", "停用所有升压药");
         }
 
         // ------------------------------------------------------------------ neuro

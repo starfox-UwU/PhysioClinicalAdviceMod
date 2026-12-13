@@ -121,6 +121,20 @@ dotnet run --project PhysioAdviceVerifier/PhysioAdviceVerifier.csproj
 启动后日志应出现**三行**「检测到 … → … 面板已挂钩」。
 
 
-## 8. 免责声明
+## 8. 新旧版本兼容
+
+同一份插件 DLL 同时兼容**旧发行版**与**新源码版**，运行时自动适配（不用重编译）：
+
+| 已安装的大修 Mod | 本插件的处理 |
+|---|---|
+| 心电 **V1.0.0**（GitHub Release，`CardiacTelemetrySnapshot` 无 `SystolicBp5s/DiastolicBp5s/MeanArterialPressure5s`） | MAP/SBP/DBP 由本体 `Body.bloodPressure` 换算（93.333 mmHg == 120）；不推荐该版本尚未注册的 `dopamine` |
+| 心电 **V1.1.0**（源码，含动脉压遥测 + 硝普钠/加压素/多巴胺剂量 PK） | 直接读取原生动脉压与药物浓度，正常推荐多巴胺 / 硝普钠 |
+| 神经 **V1.0.0 / V1.0.1** | 遥测字段一致（已逐项核对），逻辑不变 |
+| 呼吸 **V1.0.2** | 字段一致，逻辑不变 |
+
+药品建议走运行时探测：读取游戏的 `Liquids.Registry`，只有**确实存在**的液体才会被写进建议。
+例如旧心电 1.0.0 没有 `dopamine` 液体，灌注不足时会改推荐「肾上腺素 10mL 静推」。
+
+## 9. 免责声明
 
 本项目是单机游戏 Mod，全部"给药建议"仅用于游戏内拟真玩法，**不构成任何现实医疗建议**。

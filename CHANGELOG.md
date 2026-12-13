@@ -2,6 +2,26 @@
 
 All notable changes to **Physio Clinical Advice Mod** will be documented in this file.
 
+## [V1.0.2] - 2026-12-13
+
+### Added
+- **新旧版本双兼容（旧发行版 + 新源码版）**：新增运行时药品探测 `DrugAvailability`，直接读游戏的
+  `Liquids.Registry`，按"玩家实际能拿到的药"给出建议，切换 DLL 版本无需重新编译本插件。
+  - 心肌灌注不足：只有当 `dopamine` 液体存在（心电 **V1.1.0+** 才注册）时才推荐
+    「多巴胺 10mL」，否则改为「肾上腺素 10mL 静推；无效加抗利尿激素 10mL」。
+  - 高血压危象：`sodiumnitroprusside` 缺失时不再推荐硝普钠，改为「停用升压药 + 镇静镇痛降温」。
+  - 心动过缓：阿托品改为「液体注册表探测 + 神经大修 GUID」双判定。
+- `PhysioAdviceVerifier` 新增 3 条兼容性断言（共 **38** 条）：旧版推荐不含多巴胺、硝普钠缺失回退等。
+
+### Compatibility matrix
+
+| 已安装的大修 Mod | 本插件的处理 |
+|---|---|
+| 心电 **1.0.0**（GitHub Release，无动脉压遥测） | MAP/SBP/DBP 由本体 `Body.bloodPressure` 换算；不推荐未注册的 dopamine |
+| 心电 **1.1.0**（源码，含 ABP + 硝普钠/加压素/多巴胺 PK） | 直接读取原生动脉压与药物浓度，推荐 dopamine / 硝普钠 |
+| 神经 **1.0.0 / 1.0.1** | 遥测字段完全一致，逻辑不变 |
+| 呼吸 **1.0.2** | 字段一致，逻辑不变 |
+
 ## [V1.0.1] - 2026-12-13
 
 ### Fixed
