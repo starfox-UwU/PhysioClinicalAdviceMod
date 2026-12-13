@@ -11,18 +11,19 @@ namespace PhysioClinicalAdvice
         public static bool TryInstall(Harmony harmony)
         {
             if (_installed) return true;
-            if (!AdvicePlugin.IsPluginLoaded(AdvicePlugin.RespirationModGuid)) return false;
+
+            bool declaredByGuid = AdvicePlugin.IsPluginLoaded(AdvicePlugin.RespirationModGuid);
+            Type? panelType = Reflect.TypeByName("RealisticRespirationMod.UI.AbgAnalyzerMinigame");
+            if (panelType == null)
+            {
+                if (declaredByGuid)
+                    AdvicePlugin.Log.LogWarning("检测到呼吸大修，但未找到 AbgAnalyzerMinigame（版本可能已变更），跳过。");
+                return false;
+            }
 
             try
             {
-                Type? panelType = AccessTools.TypeByName("RealisticRespirationMod.UI.AbgAnalyzerMinigame");
-                if (panelType == null)
-                {
-                    AdvicePlugin.Log.LogWarning("检测到呼吸大修，但未找到 AbgAnalyzerMinigame（版本可能已变更），跳过。");
-                    return false;
-                }
-
-                var start = AccessTools.Method(panelType, "Start", Type.EmptyTypes);
+                var start = Reflect.Method(panelType, "Start", Type.EmptyTypes);
                 if (start == null)
                 {
                     AdvicePlugin.Log.LogWarning("AbgAnalyzerMinigame.Start 未找到，跳过面板注入。");
@@ -31,7 +32,7 @@ namespace PhysioClinicalAdvice
 
                 harmony.Patch(start, postfix: new HarmonyMethod(typeof(RespirationPanelIntegration), nameof(StartPostfix)));
                 _installed = true;
-                AdvicePlugin.Log.LogInfo("检测到 RealisticRespirationMod → 血气分析仪面板已挂钩。");
+                AdvicePlugin.Log.LogInfo($"检测到 RealisticRespirationMod（{(declaredByGuid ? "GUID 匹配" : "按类型识别")}）→ 血气分析仪面板已挂钩。");
                 return true;
             }
             catch (Exception ex)

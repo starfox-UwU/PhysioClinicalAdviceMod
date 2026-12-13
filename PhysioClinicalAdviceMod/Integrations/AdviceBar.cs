@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -122,7 +121,7 @@ namespace PhysioClinicalAdvice
         {
             if (!cache.TryGetValue(type, out FieldInfo? info))
             {
-                info = AccessTools.Field(type, fieldName);
+                info = Reflect.Field(type, fieldName);
                 cache[type] = info;
             }
             try

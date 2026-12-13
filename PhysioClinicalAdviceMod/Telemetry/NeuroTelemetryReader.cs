@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using HarmonyLib;
 using PhysioAdviceCore;
 
 namespace PhysioClinicalAdvice
@@ -59,30 +58,30 @@ namespace PhysioClinicalAdvice
         {
             try
             {
-                Type? managerType = AccessTools.TypeByName("NeuroOverhaulMod.NeuroModManager");
-                Type? controllerType = AccessTools.TypeByName("NeuroOverhaulMod.BodyNeuroController");
-                Type? simulatorType = AccessTools.TypeByName("NeuroSimCore.NeuroSimulator");
-                Type? snapshotType = AccessTools.TypeByName("NeuroSimCore.NeuroTelemetrySnapshot");
+                Type? managerType = Reflect.TypeByName("NeuroOverhaulMod.NeuroModManager");
+                Type? controllerType = Reflect.TypeByName("NeuroOverhaulMod.BodyNeuroController");
+                Type? simulatorType = Reflect.TypeByName("NeuroSimCore.NeuroSimulator");
+                Type? snapshotType = Reflect.TypeByName("NeuroSimCore.NeuroTelemetrySnapshot");
                 if (managerType == null || controllerType == null || simulatorType == null || snapshotType == null)
                     return null;
 
-                MethodInfo? getOrCreate = AccessTools.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
+                MethodInfo? getOrCreate = Reflect.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
                 if (getOrCreate == null) return null;
 
                 return new NeuroTelemetryReader(
                     getOrCreate,
-                    AccessTools.Field(controllerType, "Sim"),
-                    AccessTools.Field(simulatorType, "LastTelemetry"),
-                    AccessTools.Field(snapshotType, "EegPattern"),
-                    AccessTools.Field(snapshotType, "Phase"),
-                    AccessTools.Field(snapshotType, "PhaseElapsedSec"),
-                    AccessTools.Field(snapshotType, "TotalStatusDurationSec"),
-                    AccessTools.Field(snapshotType, "CorticalExcitability"),
-                    AccessTools.Field(snapshotType, "SeizureThreshold"),
-                    AccessTools.Field(snapshotType, "KindlingFactor"),
-                    AccessTools.Field(snapshotType, "BzdWithdrawalSeverity"),
-                    AccessTools.Field(snapshotType, "BzdAdaptation"),
-                    AccessTools.Field(snapshotType, "LidocaineTotalConc"));
+                    Reflect.Field(controllerType, "Sim"),
+                    Reflect.Field(simulatorType, "LastTelemetry"),
+                    Reflect.Field(snapshotType, "EegPattern"),
+                    Reflect.Field(snapshotType, "Phase"),
+                    Reflect.Field(snapshotType, "PhaseElapsedSec"),
+                    Reflect.Field(snapshotType, "TotalStatusDurationSec"),
+                    Reflect.Field(snapshotType, "CorticalExcitability"),
+                    Reflect.Field(snapshotType, "SeizureThreshold"),
+                    Reflect.Field(snapshotType, "KindlingFactor"),
+                    Reflect.Field(snapshotType, "BzdWithdrawalSeverity"),
+                    Reflect.Field(snapshotType, "BzdAdaptation"),
+                    Reflect.Field(snapshotType, "LidocaineTotalConc"));
             }
             catch
             {

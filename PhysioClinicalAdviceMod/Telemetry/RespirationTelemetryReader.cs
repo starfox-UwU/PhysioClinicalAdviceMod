@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using HarmonyLib;
 using PhysioAdviceCore;
 
 namespace PhysioClinicalAdvice
@@ -74,35 +73,35 @@ namespace PhysioClinicalAdvice
         {
             try
             {
-                Type? managerType = AccessTools.TypeByName("RealisticRespirationMod.RespirationModManager");
-                Type? controllerType = AccessTools.TypeByName("RealisticRespirationMod.BodyRespirationController");
-                Type? simulatorType = AccessTools.TypeByName("RespirationSimCore.BodyRespirationSimulator");
-                Type? snapshotType = AccessTools.TypeByName("RespirationSimCore.RespirationTelemetrySnapshot");
+                Type? managerType = Reflect.TypeByName("RealisticRespirationMod.RespirationModManager");
+                Type? controllerType = Reflect.TypeByName("RealisticRespirationMod.BodyRespirationController");
+                Type? simulatorType = Reflect.TypeByName("RespirationSimCore.BodyRespirationSimulator");
+                Type? snapshotType = Reflect.TypeByName("RespirationSimCore.RespirationTelemetrySnapshot");
                 if (managerType == null || controllerType == null || simulatorType == null || snapshotType == null)
                     return null;
 
-                MethodInfo? getOrCreate = AccessTools.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
+                MethodInfo? getOrCreate = Reflect.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
                 if (getOrCreate == null) return null;
 
                 return new RespirationTelemetryReader(
                     getOrCreate,
-                    AccessTools.Field(controllerType, "Sim"),
-                    AccessTools.Field(simulatorType, "LastTelemetry"),
-                    AccessTools.Field(snapshotType, "PaO2MmHg"),
-                    AccessTools.Field(snapshotType, "PaCO2MmHg"),
-                    AccessTools.Field(snapshotType, "BloodPh"),
-                    AccessTools.Field(snapshotType, "BicarbonateMmolL"),
-                    AccessTools.Field(snapshotType, "BaseExcessMmolL"),
-                    AccessTools.Field(snapshotType, "SpO2Percent"),
-                    AccessTools.Field(snapshotType, "MedullaryExcitability"),
-                    AccessTools.Field(snapshotType, "MedullaryTargetRpm"),
-                    AccessTools.Field(snapshotType, "ActualRpm"),
-                    AccessTools.Field(snapshotType, "AlveolarVentilationEff"),
-                    AccessTools.Field(snapshotType, "OpiateSuppressionFactor"),
-                    AccessTools.Field(snapshotType, "BzdSuppressionFactor"),
-                    AccessTools.Field(snapshotType, "NikethamideConc"),
-                    AccessTools.Field(snapshotType, "FailureReason"),
-                    AccessTools.Field(snapshotType, "AcidBase"));
+                    Reflect.Field(controllerType, "Sim"),
+                    Reflect.Field(simulatorType, "LastTelemetry"),
+                    Reflect.Field(snapshotType, "PaO2MmHg"),
+                    Reflect.Field(snapshotType, "PaCO2MmHg"),
+                    Reflect.Field(snapshotType, "BloodPh"),
+                    Reflect.Field(snapshotType, "BicarbonateMmolL"),
+                    Reflect.Field(snapshotType, "BaseExcessMmolL"),
+                    Reflect.Field(snapshotType, "SpO2Percent"),
+                    Reflect.Field(snapshotType, "MedullaryExcitability"),
+                    Reflect.Field(snapshotType, "MedullaryTargetRpm"),
+                    Reflect.Field(snapshotType, "ActualRpm"),
+                    Reflect.Field(snapshotType, "AlveolarVentilationEff"),
+                    Reflect.Field(snapshotType, "OpiateSuppressionFactor"),
+                    Reflect.Field(snapshotType, "BzdSuppressionFactor"),
+                    Reflect.Field(snapshotType, "NikethamideConc"),
+                    Reflect.Field(snapshotType, "FailureReason"),
+                    Reflect.Field(snapshotType, "AcidBase"));
             }
             catch
             {

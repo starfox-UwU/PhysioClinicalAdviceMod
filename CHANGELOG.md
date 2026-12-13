@@ -2,6 +2,22 @@
 
 All notable changes to **Physio Clinical Advice Mod** will be documented in this file.
 
+## [V1.0.1] - 2026-12-13
+
+### Fixed
+- **加载顺序导致漏挂面板**：插件的检测原本在 `Awake()` 里执行，而 BepInEx 按字母序加载，
+  `Physio…` 排在 `RealisticRespiration…` 之前，检测时呼吸模组尚未加载 → 只注入了 2 个面板
+  （游戏日志：`已为 2 个面板注入`）。现在声明 3 个 `BepInDependency(SoftDependency)` 强制三个大修
+  先加载，并把挂钩从 `Awake()` 推迟到 `Start()` 作为双保险；检测也改为「GUID 或面板类型存在」二者其一即可。
+- **旧版心电模组（1.0.x）动脉压遥测缺失**：`CardiacTelemetrySnapshot` 在 1.0.x 没有
+  `SystolicBp5s` / `DiastolicBp5s` / `MeanArterialPressure5s`（1.1.0 才加入），MAP 被读成 0，
+  正常病人也会被判成「组织灌注不足」。现在缺失时改用本体 `Body.bloodPressure` 换算
+  （93.333 mmHg MAP == 120），SBP/DBP 同源推算，首次生效时写一条日志说明。
+- **陈旧快照**：心电建议条改为优先从 `Worker.GetTelemetrySnapshot()` 拉取实时快照，
+  `LastSnapshot` 仅作回退，避免面板未刷新时读到上一帧/初始值。
+- **日志噪音**：可选的反射成员改用原生反射查找，不再触发 HarmonyX 的
+  `Could not find field for type CardiacSimCore.CardiacTelemetrySnapshot and name SystolicBp5s` 警告。
+
 ## [V1.0.0] - 2026-12-13
 
 ### Added

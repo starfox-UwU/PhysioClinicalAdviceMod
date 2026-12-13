@@ -99,19 +99,27 @@ dotnet run --project PhysioAdviceVerifier/PhysioAdviceVerifier.csproj
 
 ## 7. 反射契约（大修 Mod 升级时请对照）
 
-本插件依赖以下成员名（已对 V1.0.x 的三个大修 Mod 逐项核对）：
+本插件依赖以下成员名（已对**游戏内实际安装的发行版 DLL** 逐项核对：心电 1.0.0 / 神经 1.0.0 / 呼吸 1.0.2）：
 
-| 类型 | 依赖成员 |
-|---|---|
-| `RealisticEcgMod.MultiLeadEcgMinigame` | `Start()`, `_rootGo`, `_body` |
-| `NeurologyOverhaulMod.DualChannelEegMinigame` | `Start()`, `_rootGo`, `_body` |
-| `RealisticRespirationMod.UI.AbgAnalyzerMinigame` | `Start()`, `_rootGo`, `_body` |
-| `…CardiacModManager` / `…BodyCardiacController` | `GetOrCreate(Body)`, `LastSnapshot`, `MyocardialIschemiaLevel` |
-| `…NeuroModManager` / `…BodyNeuroController` / `NeuroSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` |
-| `…RespirationModManager` / `…BodyRespirationController` / `BodyRespirationSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` |
-| 三个 `*TelemetrySnapshot` | 见 `Telemetry/*TelemetryReader.cs` 中列出的字段名 |
+| 类型 | 依赖成员 | 说明 |
+|---|---|---|
+| `RealisticEcgMod.MultiLeadEcgMinigame` | `Start()`, `_rootGo`, `_body` | 必需 |
+| `NeurologyOverhaulMod.DualChannelEegMinigame` | `Start()`, `_rootGo`, `_body` | 必需 |
+| `RealisticRespirationMod.UI.AbgAnalyzerMinigame` | `Start()`, `_rootGo`, `_body` | 必需 |
+| `…CardiacModManager` / `…BodyCardiacController` | `GetOrCreate(Body)`, `Worker`/`LastSnapshot`, `MyocardialIschemiaLevel` | 必需 |
+| `…NeuroModManager` / `…BodyNeuroController` / `NeuroSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` | 必需 |
+| `…RespirationModManager` / `…BodyRespirationController` / `BodyRespirationSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` | 必需 |
+| `CardiacTelemetrySnapshot` | `Rhythm`, `HeartRateBpm`, `LeftVentricularCardiacOutputLpm`, `LidocaineConcentration`, `AmiodaroneConcentration`, `HasRecentPvc` | 必需 |
+| `CardiacTelemetrySnapshot` | `SystolicBp5s`, `DiastolicBp5s`, `MeanArterialPressure5s` | **1.1.0+ 才有**；缺失时用本体 `Body.bloodPressure` 换算 |
 
-任一大修 Mod 改了这些成员名，只有对应的建议条会静默跳过（日志里有 warning），不影响游戏与其它的面板。
+任一必需成员被改名时，只有对应的建议条会静默跳过（日志里有 warning），不影响游戏与其它的面板。
+
+### 加载顺序
+
+插件声明了三个 `BepInDependency(SoftDependency)`，并把面板挂钩放在 `Start()`，因此即使 BepInEx
+按字母序先加载本插件，也不会漏掉后加载的 `RealisticRespirationMod`（V1.0.1 修复）。
+启动后日志应出现**三行**「检测到 … → … 面板已挂钩」。
+
 
 ## 8. 免责声明
 

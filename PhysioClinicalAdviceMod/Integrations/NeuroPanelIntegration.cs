@@ -11,18 +11,19 @@ namespace PhysioClinicalAdvice
         public static bool TryInstall(Harmony harmony)
         {
             if (_installed) return true;
-            if (!AdvicePlugin.IsPluginLoaded(AdvicePlugin.NeuroModGuid)) return false;
+
+            bool declaredByGuid = AdvicePlugin.IsPluginLoaded(AdvicePlugin.NeuroModGuid);
+            Type? panelType = Reflect.TypeByName("NeuroOverhaulMod.DualChannelEegMinigame");
+            if (panelType == null)
+            {
+                if (declaredByGuid)
+                    AdvicePlugin.Log.LogWarning("检测到神经大修，但未找到 DualChannelEegMinigame（版本可能已变更），跳过。");
+                return false;
+            }
 
             try
             {
-                Type? panelType = AccessTools.TypeByName("NeuroOverhaulMod.DualChannelEegMinigame");
-                if (panelType == null)
-                {
-                    AdvicePlugin.Log.LogWarning("检测到神经大修，但未找到 DualChannelEegMinigame（版本可能已变更），跳过。");
-                    return false;
-                }
-
-                var start = AccessTools.Method(panelType, "Start", Type.EmptyTypes);
+                var start = Reflect.Method(panelType, "Start", Type.EmptyTypes);
                 if (start == null)
                 {
                     AdvicePlugin.Log.LogWarning("DualChannelEegMinigame.Start 未找到，跳过面板注入。");
@@ -31,7 +32,7 @@ namespace PhysioClinicalAdvice
 
                 harmony.Patch(start, postfix: new HarmonyMethod(typeof(NeuroPanelIntegration), nameof(StartPostfix)));
                 _installed = true;
-                AdvicePlugin.Log.LogInfo("检测到 NeurologyOverhaulMod → 双通道脑电图面板已挂钩。");
+                AdvicePlugin.Log.LogInfo($"检测到 NeurologyOverhaulMod（{(declaredByGuid ? "GUID 匹配" : "按类型识别")}）→ 双通道脑电图面板已挂钩。");
                 return true;
             }
             catch (Exception ex)

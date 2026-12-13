@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using HarmonyLib;
 using PhysioAdviceCore;
 
 namespace PhysioClinicalAdvice
@@ -8,11 +7,20 @@ namespace PhysioClinicalAdvice
     /// <summary>
     /// Reads RealisticCardiacEcgMod's per-body telemetry (CardiacSimCore.CardiacTelemetrySnapshot)
     /// through reflection so this add-on keeps zero compile-time dependency on that mod.
+    ///
+    /// Version tolerance: the 1.0.x releases have no arterial-pressure telemetry
+    /// (SystolicBp5s / DiastolicBp5s / MeanArterialPressure5s arrived with 1.1.0), so when those
+    /// fields are absent the values are reconstructed from the vanilla Body.bloodPressure that the
+    /// cardiac mod itself drives. That keeps the advice identical in meaning on old and new builds.
     /// </summary>
     internal sealed class CardiacTelemetryReader
     {
-        private readonly MethodInfo _getOrCreate;
-        private readonly FieldInfo _lastSnapshot;
+        private static bool _fallbackLogged;
+
+        private readonly MethodInfo? _getOrCreate;
+        private readonly FieldInfo? _lastSnapshot;
+        private readonly FieldInfo? _worker;
+        private readonly MethodInfo? _getTelemetrySnapshot;
         private readonly FieldInfo? _ischemia;
         private readonly FieldInfo? _rhythm;
         private readonly FieldInfo? _hr;
@@ -27,7 +35,9 @@ namespace PhysioClinicalAdvice
 
         private CardiacTelemetryReader(
             MethodInfo getOrCreate,
-            FieldInfo lastSnapshot,
+            FieldInfo? lastSnapshot,
+            FieldInfo? worker,
+            MethodInfo? getTelemetrySnapshot,
             FieldInfo? ischemia,
             FieldInfo? rhythm,
             FieldInfo? hr,
@@ -42,6 +52,8 @@ namespace PhysioClinicalAdvice
         {
             _getOrCreate = getOrCreate;
             _lastSnapshot = lastSnapshot;
+            _worker = worker;
+            _getTelemetrySnapshot = getTelemetrySnapshot;
             _ischemia = ischemia;
             _rhythm = rhythm;
             _hr = hr;
@@ -59,29 +71,39 @@ namespace PhysioClinicalAdvice
         {
             try
             {
-                Type? managerType = AccessTools.TypeByName("RealisticEcgMod.CardiacModManager");
-                Type? controllerType = AccessTools.TypeByName("RealisticEcgMod.BodyCardiacController");
-                Type? snapshotType = AccessTools.TypeByName("CardiacSimCore.CardiacTelemetrySnapshot");
+                Type? managerType = Reflect.TypeByName("RealisticEcgMod.CardiacModManager");
+                Type? controllerType = Reflect.TypeByName("RealisticEcgMod.BodyCardiacController");
+                Type? snapshotType = Reflect.TypeByName("CardiacSimCore.CardiacTelemetrySnapshot");
                 if (managerType == null || controllerType == null || snapshotType == null) return null;
 
-                MethodInfo? getOrCreate = AccessTools.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
-                FieldInfo? lastSnapshot = AccessTools.Field(controllerType, "LastSnapshot");
-                if (getOrCreate == null || lastSnapshot == null) return null;
+                MethodInfo? getOrCreate = Reflect.Method(managerType, "GetOrCreate", new[] { typeof(Body) });
+                if (getOrCreate == null) return null;
 
-                return new CardiacTelemetryReader(
+                FieldInfo? lastSnapshot = Reflect.Field(controllerType, "LastSnapshot");
+                FieldInfo? worker = Reflect.Field(controllerType, "Worker");
+                Type? workerType = Reflect.TypeByName("CardiacSimCore.CardiacWorkerRunner");
+                MethodInfo? getTelemetry = Reflect.Method(workerType, "GetTelemetrySnapshot", Type.EmptyTypes);
+                if (lastSnapshot == null && worker == null) return null;
+
+                var reader = new CardiacTelemetryReader(
                     getOrCreate,
                     lastSnapshot,
-                    AccessTools.Field(controllerType, "MyocardialIschemiaLevel"),
-                    AccessTools.Field(snapshotType, "Rhythm"),
-                    AccessTools.Field(snapshotType, "HeartRateBpm"),
-                    AccessTools.Field(snapshotType, "SystolicBp5s"),
-                    AccessTools.Field(snapshotType, "DiastolicBp5s"),
-                    AccessTools.Field(snapshotType, "MeanArterialPressure5s"),
-                    AccessTools.Field(snapshotType, "LeftVentricularCardiacOutputLpm"),
-                    AccessTools.Field(snapshotType, "LeftVentricularEjectionFraction"),
-                    AccessTools.Field(snapshotType, "AmiodaroneConcentration"),
-                    AccessTools.Field(snapshotType, "LidocaineConcentration"),
-                    AccessTools.Field(snapshotType, "HasRecentPvc"));
+                    worker,
+                    getTelemetry,
+                    Reflect.Field(controllerType, "MyocardialIschemiaLevel"),
+                    Reflect.Field(snapshotType, "Rhythm"),
+                    Reflect.Field(snapshotType, "HeartRateBpm"),
+                    Reflect.Field(snapshotType, "SystolicBp5s"),
+                    Reflect.Field(snapshotType, "DiastolicBp5s"),
+                    Reflect.Field(snapshotType, "MeanArterialPressure5s"),
+                    Reflect.Field(snapshotType, "LeftVentricularCardiacOutputLpm"),
+                    Reflect.Field(snapshotType, "LeftVentricularEjectionFraction"),
+                    Reflect.Field(snapshotType, "AmiodaroneConcentration"),
+                    Reflect.Field(snapshotType, "LidocaineConcentration"),
+                    Reflect.Field(snapshotType, "HasRecentPvc"));
+
+                if (reader._rhythm == null) return null;
+                return reader;
             }
             catch
             {
@@ -97,10 +119,10 @@ namespace PhysioClinicalAdvice
 
             try
             {
-                object? controller = _getOrCreate.Invoke(null, new object[] { body });
+                object? controller = _getOrCreate!.Invoke(null, new object[] { body });
                 if (controller == null) return false;
 
-                object? snapshot = _lastSnapshot.GetValue(controller);
+                object? snapshot = ReadFreshSnapshot(controller);
                 if (snapshot == null) return false;
 
                 state = new CardiacState
@@ -116,6 +138,23 @@ namespace PhysioClinicalAdvice
                     LidocaineMgL = TelemetryRead.F(snapshot, _lido),
                     HasRecentPvc = TelemetryRead.B(snapshot, _pvc)
                 };
+
+                // V1.0.x has no arterial-pressure telemetry -> rebuild it from the vanilla BP that
+                // the cardiac mod drives (93.333 mmHg MAP == vanilla 120).
+                if (_map == null || _sbp == null || _dbp == null)
+                {
+                    float vanillaBp = Math.Max(0f, body.bloodPressure);
+                    if (_map == null) state.MeanArterialPressure = vanillaBp * (93.333f / 120f);
+                    if (_sbp == null) state.SystolicBp = vanillaBp;
+                    if (_dbp == null) state.DiastolicBp = vanillaBp * 0.66f;
+
+                    if (!_fallbackLogged)
+                    {
+                        _fallbackLogged = true;
+                        AdvicePlugin.Log.LogInfo("心电大修版本较旧（无动脉压遥测），MAP/SBP/DBP 改用本体血压换算，建议仍然有效。");
+                    }
+                }
+
                 ischemia = TelemetryRead.F(controller, _ischemia);
                 return true;
             }
@@ -123,6 +162,28 @@ namespace PhysioClinicalAdvice
             {
                 return false;
             }
+        }
+
+        /// <summary>Prefer a freshly pulled worker snapshot so the bar never reads a stale one.</summary>
+        private object? ReadFreshSnapshot(object controller)
+        {
+            if (_worker != null && _getTelemetrySnapshot != null)
+            {
+                try
+                {
+                    object? worker = _worker.GetValue(controller);
+                    if (worker != null)
+                    {
+                        object? fresh = _getTelemetrySnapshot.Invoke(worker, null);
+                        if (fresh != null) return fresh;
+                    }
+                }
+                catch
+                {
+                    // fall through to the cached field
+                }
+            }
+            return _lastSnapshot?.GetValue(controller);
         }
     }
 }

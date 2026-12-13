@@ -11,18 +11,19 @@ namespace PhysioClinicalAdvice
         public static bool TryInstall(Harmony harmony)
         {
             if (_installed) return true;
-            if (!AdvicePlugin.IsPluginLoaded(AdvicePlugin.CardiacModGuid)) return false;
+
+            bool declaredByGuid = AdvicePlugin.IsPluginLoaded(AdvicePlugin.CardiacModGuid);
+            Type? panelType = Reflect.TypeByName("RealisticEcgMod.MultiLeadEcgMinigame");
+            if (panelType == null)
+            {
+                if (declaredByGuid)
+                    AdvicePlugin.Log.LogWarning("检测到心电大修，但未找到 MultiLeadEcgMinigame（版本可能已变更），跳过。");
+                return false;
+            }
 
             try
             {
-                Type? panelType = AccessTools.TypeByName("RealisticEcgMod.MultiLeadEcgMinigame");
-                if (panelType == null)
-                {
-                    AdvicePlugin.Log.LogWarning("检测到心电大修，但未找到 MultiLeadEcgMinigame（版本可能已变更），跳过。");
-                    return false;
-                }
-
-                var start = AccessTools.Method(panelType, "Start", Type.EmptyTypes);
+                var start = Reflect.Method(panelType, "Start", Type.EmptyTypes);
                 if (start == null)
                 {
                     AdvicePlugin.Log.LogWarning("MultiLeadEcgMinigame.Start 未找到，跳过面板注入。");
@@ -31,7 +32,7 @@ namespace PhysioClinicalAdvice
 
                 harmony.Patch(start, postfix: new HarmonyMethod(typeof(CardiacPanelIntegration), nameof(StartPostfix)));
                 _installed = true;
-                AdvicePlugin.Log.LogInfo("检测到 RealisticCardiacEcgMod → 六导联心电图面板已挂钩。");
+                AdvicePlugin.Log.LogInfo($"检测到 RealisticCardiacEcgMod（{(declaredByGuid ? "GUID 匹配" : "按类型识别")}）→ 六导联心电图面板已挂钩。");
                 return true;
             }
             catch (Exception ex)
