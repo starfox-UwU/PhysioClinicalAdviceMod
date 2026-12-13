@@ -29,7 +29,7 @@ namespace PhysioClinicalAdvice
     {
         public const string PluginGuid = "com.casualties.physio.advice";
         public const string PluginName = "Physio Clinical Advice";
-        public const string PluginVersion = "1.0.3";
+        public const string PluginVersion = "1.0.4";
 
         internal const string CardiacModGuid = "com.casualties.realistic.ecg";
         internal const string NeuroModGuid = "com.casualties.neurology.overhaul";
@@ -39,6 +39,7 @@ namespace PhysioClinicalAdvice
 
         private Harmony? _harmony;
         private bool _enableCardiac;
+        private bool _enableMonitor;
         private bool _enableNeuro;
         private bool _enableRespiration;
         private bool _enableHud;
@@ -49,6 +50,8 @@ namespace PhysioClinicalAdvice
 
             _enableCardiac = Config.Bind("Panels", "CardiacPanel", true,
                 "检测到 RealisticCardiacEcgMod 时，在六导联心电图仪面板下方追加临床建议条").Value;
+            _enableMonitor = Config.Bind("Panels", "MonitorPanel", true,
+                "检测到 RealisticCardiacEcgMod 时，在动脉压实时监护窗下方追加紧凑建议条").Value;
             _enableNeuro = Config.Bind("Panels", "NeuroPanel", true,
                 "检测到 NeurologyOverhaulMod 时，在双通道脑电图仪面板下方追加临床建议条").Value;
             _enableRespiration = Config.Bind("Panels", "RespirationPanel", true,
@@ -68,6 +71,7 @@ namespace PhysioClinicalAdvice
 
             int installed = 0;
             if (_enableCardiac && CardiacPanelIntegration.TryInstall(_harmony)) installed++;
+            if (_enableMonitor && MonitorPanelIntegration.TryInstall(_harmony)) installed++;
             if (_enableNeuro && NeuroPanelIntegration.TryInstall(_harmony)) installed++;
             if (_enableRespiration && RespirationPanelIntegration.TryInstall(_harmony)) installed++;
 

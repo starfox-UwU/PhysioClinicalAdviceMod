@@ -2,6 +2,16 @@
 
 All notable changes to **Physio Clinical Advice Mod** will be documented in this file.
 
+## [V1.0.4] - 2026-12-13
+
+### Added
+- **动脉压实时监护窗（`PhysiologyMonitorOverlay`）也注入建议条**：挂在窗口下方，随窗口一起拖动；
+  使用紧凑两行格式（`情况: 标签 +并发数` / `建议: 首段处置`），因为该窗口只有 420px 宽。
+  监护窗会跟随 `_targetBody`（当前正在检查的病人），所以换人检查时建议同步切换；
+  配置项 `[Panels] MonitorPanel`。
+- `Advice.ToCompactString()`：把完整建议压缩为两行（标签 + 首段处置），供窄面板复用；
+  验证器新增 3 条断言（共 **48** 条）。
+
 ## [V1.0.3] - 2026-12-13
 
 ### Added

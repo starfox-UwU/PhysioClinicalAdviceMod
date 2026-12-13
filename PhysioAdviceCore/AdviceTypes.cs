@@ -38,6 +38,40 @@ namespace PhysioAdviceCore
 
         public bool HasExtras => Extras.Length > 0;
 
+        public int ExtrasCount
+        {
+            get
+            {
+                if (Extras.Length == 0) return 0;
+                int count = 1;
+                foreach (char c in Extras)
+                    if (c == '，') count++;
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Compact two-line form for the narrow (420 px) arterial-pressure monitor window:
+        /// tag + merged-finding count, then only the first clause of the action.
+        /// </summary>
+        public string ToCompactString()
+        {
+            string head = Tag.Length > 0 ? Tag : Impression;
+            string line = "情况: " + head;
+            if (HasExtras) line += " +" + ExtrasCount;
+            return line + "\n建议: " + FirstClause(Action);
+        }
+
+        private static string FirstClause(string action)
+        {
+            if (string.IsNullOrEmpty(action)) return string.Empty;
+            int index = action.IndexOf('；');
+            if (index > 0) return action.Substring(0, index);
+            index = action.IndexOf('，');
+            if (index > 0) return action.Substring(0, index);
+            return action;
+        }
+
         /// <summary>Single rendered line (bar without concurrent findings, verifier output).</summary>
         public string ToDisplayString()
         {

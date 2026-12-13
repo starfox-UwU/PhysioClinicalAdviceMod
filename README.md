@@ -24,8 +24,17 @@
 | 检测到的 Mod | GUID | 注入目标面板 | 建议来源 |
 |---|---|---|---|
 | RealisticCardiacEcgMod | `com.casualties.realistic.ecg` | 六导联心电图仪 `MultiLeadEcgMinigame` | `CardiacTelemetrySnapshot` |
+| RealisticCardiacEcgMod | `com.casualties.realistic.ecg` | **动脉压实时监护窗** `PhysiologyMonitorOverlay`（紧凑两行） | `CardiacTelemetrySnapshot` |
 | NeurologyOverhaulMod | `com.casualties.neurology.overhaul` | 双通道脑电图仪 `DualChannelEegMinigame` | `NeuroTelemetrySnapshot` |
 | RealisticRespirationMod | `com.casualties.realistic.respiration` | 血气分析仪 `AbgAnalyzerMinigame` | `RespirationTelemetrySnapshot` |
+
+监护窗只有 420px 宽，因此使用**紧凑两行**格式，并且跟随 `_targetBody`（你正在检查的那个病人），
+窗口拖动时建议条一起移动：
+
+```
+情况: 心室颤动 +1
+建议: 立即非同步除颤 200J
+```
 
 注入方式：Harmony 后置补丁命中面板的 `Start()`，读取面板私有字段 `_body`，再在面板根节点
 （私有字段 `_rootGo`）底部追加一条横条（左侧色带 + 文字），条内挂一个 `MonoBehaviour`
@@ -93,6 +102,7 @@
 ```ini
 [Panels]
 CardiacPanel = true      # 是否给心电面板注入
+MonitorPanel = true      # 是否给动脉压实时监护窗注入（紧凑两行）
 NeuroPanel = true        # 是否给脑电面板注入
 RespirationPanel = true  # 是否给血气面板注入
 

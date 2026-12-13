@@ -469,6 +469,24 @@ namespace PhysioAdviceVerifier
             var advice = new Advice("心室颤动：心脏无有效射血 (MAP 9)", "立即除颤 200J", AdviceSeverity.Critical);
             string line = advice.ToDisplayString();
             Assert("Display line shape", line.StartsWith("情况: ") && line.Contains("▶ 建议: "), line);
+
+            // Compact form used by the narrow (420 px) arterial-pressure monitor window.
+            var compact = new Advice(
+                "心室颤动：心脏无有效射血 (MAP 9, CO 0.1 L/min)",
+                "立即非同步除颤 200J；肾上腺素 20mL 静推；3 次后胺碘酮 20mL(150mg)",
+                AdviceSeverity.Critical, "心室颤动", "利多卡因中毒 6.4mg/L");
+            string compactText = compact.ToCompactString();
+            Assert("Compact monitor line keeps tag + extras count",
+                compactText.Contains("情况: 心室颤动 +1") && compactText.Contains("建议: 立即非同步除颤 200J"),
+                compactText.Replace("\n", " ⏎ "));
+            Assert("Compact monitor line drops later clauses",
+                !compactText.Contains("肾上腺素") && compactText.Split('\n').Length == 2,
+                compactText.Replace("\n", " ⏎ "));
+
+            var plainCompact = new Advice("窦性心律，灌注良好", "无需血管活性药物；维持容量", AdviceSeverity.Normal, "窦性心律");
+            Assert("Compact monitor line without extras",
+                plainCompact.ToCompactString() == "情况: 窦性心律\n建议: 无需血管活性药物",
+                plainCompact.ToCompactString().Replace("\n", " ⏎ "));
         }
 
         private static void Check(string label, Advice advice, AdviceSeverity expectedSeverity, string expectedImpression, string expectedAction)
