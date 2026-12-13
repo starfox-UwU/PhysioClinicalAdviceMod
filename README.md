@@ -1,0 +1,118 @@
+# Physio Clinical Advice Mod（生理临床建议 · 独立注入版）
+
+为 *Casualties Unknown* 打造的独立 BepInEx 5 插件：**自动检测**已安装的三个生理大修 Mod
+（心电 / 神经 / 呼吸），并把对应系统的**「当前情况 + 计算得出的给药建议」**注入到它的仪器面板里。
+
+三个大修 Mod **不需要任何源码改动、也不在编译期被引用**——本插件通过反射读取它们的面板与遥测数据，
+只在检测到某个 Mod 时才为它注入一条建议横条；其它三个都缺失时插件保持待机，不影响游戏。
+
+```
+┌──────────────────────────────────────────────┐
+│  六导联心电图仪 / 双通道脑电图仪 / 血气分析仪        │  ← 原 Mod 面板，完全未改动
+├──────────────────────────────────────────────┤
+│ ▎情况: 心室颤动：心脏无有效射血 (MAP 9, CO 0.2)  │  ← 本插件注入的建议条
+│   ▶ 建议: 立即非同步除颤 200J；肾上腺素 20mL …    │
+└──────────────────────────────────────────────┘
+```
+
+---
+
+## 1. 检测与注入机制
+
+启动时按 BepInEx 插件 GUID 检测，三者互不依赖、可任意组合（1~3 个）：
+
+| 检测到的 Mod | GUID | 注入目标面板 | 建议来源 |
+|---|---|---|---|
+| RealisticCardiacEcgMod | `com.casualties.realistic.ecg` | 六导联心电图仪 `MultiLeadEcgMinigame` | `CardiacTelemetrySnapshot` |
+| NeurologyOverhaulMod | `com.casualties.neurology.overhaul` | 双通道脑电图仪 `DualChannelEegMinigame` | `NeuroTelemetrySnapshot` |
+| RealisticRespirationMod | `com.casualties.realistic.respiration` | 血气分析仪 `AbgAnalyzerMinigame` | `RespirationTelemetrySnapshot` |
+
+注入方式：Harmony 后置补丁命中面板的 `Start()`，读取面板私有字段 `_body`，再在面板根节点
+（私有字段 `_rootGo`）底部追加一条 34px 高的横条（左侧色带 + 一行文字），条内挂一个 `MonoBehaviour`
+以 10Hz 刷新，随面板一起销毁——不触碰面板内部任何布局、纹理或逻辑。
+
+每个面板的建议条都**只读取**该 Mod 公开的遥测快照（`GetOrCreate(body).Sim.LastTelemetry` 等），
+不写入、不改状态，因此不会与 Mod 自身的存档/回放产生冲突。
+
+## 2. 建议内容如何计算
+
+建议不是固定文案，而是按临床优先级对遥测数值做判定后生成的，并附上判定所依据的数值：
+
+**心电（ACLS 顺序）**：室颤 → 心室停搏 → 室速（按 MAP/CO 分稳定与不稳定）→ 利多卡因中毒 →
+心动过缓（有神经大修时给阿托品，否则肾上腺素）→ MAP<65 → 收缩压>180 → 胺碘酮蓄积 → 室早+缺血 → 窦速 → 正常。
+
+**神经（EEG 顺序）**：利多卡因中枢毒性 → 苯二氮平戒断 → 癫痫持续状态 → 全面性强直-阵挛 → 失神 →
+发作间期棘波 → 发作后抑制 → 脑电等电位 → 弥漫性慢波脑病 → 正常。
+
+**呼吸（ABG 顺序）**：循环骤停（跨 Mod 判定，优先于血气）→ 肺衰竭（建议引流而非用药）→
+重度低氧 → 阿片/镇静抑制（纳洛酮 / 减停）→ 尼可刹米过量 → pH<7.20 → 各型酸碱失衡 → 延髓抑制 → 正常。
+
+剂量按各 Mod 自身的药代参数给：胺碘酮 20mL=150mg、肾上腺素 20mL=100 单位、利多卡因 10mL=100mg、
+咪达唑仑 3.5mL≈1 个治疗单位、尼可刹米 4mL≈1.0、碳酸氢钠 15mL≈6mmol/L。
+
+## 3. 安装
+
+1. 安装 [BepInEx 5](https://github.com/BepInEx/BepInEx)（Mono 版本）。
+2. 把 Release 包里的 **`PhysioClinicalAdviceMod.dll` 和 `PhysioAdviceCore.dll`** 一起放进 `BepInEx/plugins/`。
+3. 正常启动游戏即可；只有装了对应大修 Mod 的面板才会出现建议条。
+
+> 三个大修 Mod 请使用**官方原版**，不要使用任何"已内置建议条"的改动版本，否则会出现两条重复建议。
+
+## 4. 配置
+
+首次运行后在 `BepInEx/config/com.casualties.physio.advice.cfg` 生成：
+
+```ini
+[Panels]
+CardiacPanel = true      # 是否给心电面板注入
+NeuroPanel = true        # 是否给脑电面板注入
+RespirationPanel = true  # 是否给血气面板注入
+```
+
+## 5. 目录结构
+
+```
+PhysioAdviceCore/         # 零 Unity 依赖的纯临床决策引擎（可离线测试）
+PhysioClinicalAdviceMod/  # BepInEx 插件：GUID 检测 + Harmony 注入 + 反射遥测
+PhysioAdviceVerifier/     # 离线回归测试（35 条分支断言）
+```
+
+## 6. 构建
+
+```powershell
+# 方式一：复制 Directory.Build.props.example 为 Directory.Build.props 并改成本机路径
+dotnet build PhysioClinicalAdviceMod/PhysioClinicalAdviceMod.csproj -c Release
+
+# 方式二：命令行覆盖路径
+dotnet build PhysioClinicalAdviceMod/PhysioClinicalAdviceMod.csproj -c Release `
+  -p:BepInExCoreDir="<游戏目录>\BepInEx\core" `
+  -p:GameManagedDir="<游戏目录>\CasualtiesUnknown_Data\Managed"
+```
+
+离线验证（不需要游戏，CI 会自动跑）：
+
+```powershell
+dotnet run --project PhysioAdviceVerifier/PhysioAdviceVerifier.csproj
+```
+
+产物：`PhysioClinicalAdviceMod/bin/Release/netstandard2.1/PhysioClinicalAdviceMod.dll` + `PhysioAdviceCore.dll`。
+
+## 7. 反射契约（大修 Mod 升级时请对照）
+
+本插件依赖以下成员名（已对 V1.0.x 的三个大修 Mod 逐项核对）：
+
+| 类型 | 依赖成员 |
+|---|---|
+| `RealisticEcgMod.MultiLeadEcgMinigame` | `Start()`, `_rootGo`, `_body` |
+| `NeurologyOverhaulMod.DualChannelEegMinigame` | `Start()`, `_rootGo`, `_body` |
+| `RealisticRespirationMod.UI.AbgAnalyzerMinigame` | `Start()`, `_rootGo`, `_body` |
+| `…CardiacModManager` / `…BodyCardiacController` | `GetOrCreate(Body)`, `LastSnapshot`, `MyocardialIschemiaLevel` |
+| `…NeuroModManager` / `…BodyNeuroController` / `NeuroSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` |
+| `…RespirationModManager` / `…BodyRespirationController` / `BodyRespirationSimulator` | `GetOrCreate(Body)`, `Sim`, `LastTelemetry` |
+| 三个 `*TelemetrySnapshot` | 见 `Telemetry/*TelemetryReader.cs` 中列出的字段名 |
+
+任一大修 Mod 改了这些成员名，只有对应的建议条会静默跳过（日志里有 warning），不影响游戏与其它的面板。
+
+## 8. 免责声明
+
+本项目是单机游戏 Mod，全部"给药建议"仅用于游戏内拟真玩法，**不构成任何现实医疗建议**。
