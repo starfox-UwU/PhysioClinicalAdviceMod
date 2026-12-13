@@ -12,6 +12,25 @@ namespace PhysioClinicalAdvice
         private static bool _neuroResolved;
         private static bool _respirationResolved;
 
+        /// <summary>True when the matching overhaul mod is installed and its telemetry is readable.</summary>
+        public static bool HasSystem(PanelKind kind)
+        {
+            switch (kind)
+            {
+                case PanelKind.Cardiac:
+                    EnsureCardiac();
+                    return _cardiac != null;
+                case PanelKind.Neuro:
+                    EnsureNeuro();
+                    return _neuro != null;
+                case PanelKind.Respiration:
+                    EnsureRespiration();
+                    return _respiration != null;
+                default:
+                    return false;
+            }
+        }
+
         public static bool TryEvaluate(PanelKind kind, Body body, out Advice advice)
         {
             advice = default;
@@ -21,11 +40,7 @@ namespace PhysioClinicalAdvice
             {
                 case PanelKind.Cardiac:
                 {
-                    if (!_cardiacResolved)
-                    {
-                        _cardiac = CardiacTelemetryReader.TryCreate();
-                        _cardiacResolved = true;
-                    }
+                    EnsureCardiac();
                     if (_cardiac == null || !_cardiac.TryRead(body, out CardiacState state, out float ischemia))
                         return false;
 
@@ -48,11 +63,7 @@ namespace PhysioClinicalAdvice
 
                 case PanelKind.Neuro:
                 {
-                    if (!_neuroResolved)
-                    {
-                        _neuro = NeuroTelemetryReader.TryCreate();
-                        _neuroResolved = true;
-                    }
+                    EnsureNeuro();
                     if (_neuro == null || !_neuro.TryRead(body, out NeuroState state))
                         return false;
 
@@ -68,11 +79,7 @@ namespace PhysioClinicalAdvice
 
                 case PanelKind.Respiration:
                 {
-                    if (!_respirationResolved)
-                    {
-                        _respiration = RespirationTelemetryReader.TryCreate();
-                        _respirationResolved = true;
-                    }
+                    EnsureRespiration();
                     if (_respiration == null || !_respiration.TryRead(body, out RespState state))
                         return false;
 
@@ -89,14 +96,31 @@ namespace PhysioClinicalAdvice
             return false;
         }
 
+        private static void EnsureCardiac()
+        {
+            if (_cardiacResolved) return;
+            _cardiac = CardiacTelemetryReader.TryCreate();
+            _cardiacResolved = true;
+        }
+
+        private static void EnsureNeuro()
+        {
+            if (_neuroResolved) return;
+            _neuro = NeuroTelemetryReader.TryCreate();
+            _neuroResolved = true;
+        }
+
+        private static void EnsureRespiration()
+        {
+            if (_respirationResolved) return;
+            _respiration = RespirationTelemetryReader.TryCreate();
+            _respirationResolved = true;
+        }
+
         /// <summary>Cross-mod triage: respiration advice defers to a stopped heart.</summary>
         private static bool IsCardiacArrest(Body body)
         {
-            if (!_cardiacResolved)
-            {
-                _cardiac = CardiacTelemetryReader.TryCreate();
-                _cardiacResolved = true;
-            }
+            EnsureCardiac();
             if (_cardiac == null) return false;
             if (!_cardiac.TryRead(body, out CardiacState state, out _)) return false;
 

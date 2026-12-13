@@ -28,8 +28,36 @@
 | RealisticRespirationMod | `com.casualties.realistic.respiration` | 血气分析仪 `AbgAnalyzerMinigame` | `RespirationTelemetrySnapshot` |
 
 注入方式：Harmony 后置补丁命中面板的 `Start()`，读取面板私有字段 `_body`，再在面板根节点
-（私有字段 `_rootGo`）底部追加一条 34px 高的横条（左侧色带 + 一行文字），条内挂一个 `MonoBehaviour`
+（私有字段 `_rootGo`）底部追加一条横条（左侧色带 + 文字），条内挂一个 `MonoBehaviour`
 以 10Hz 刷新，随面板一起销毁——不触碰面板内部任何布局、纹理或逻辑。
+
+### 右上角常驻状态 HUD
+
+屏幕右上角常驻一块三行状态牌，每个已安装系统一行（心电 / 神经 / 呼吸），显示**当前情况标签**
+（如「心室颤动」「癫痫持续状态」「呼吸性酸中毒」），按危急程度着色，左侧色带取三者中最严重的一档。
+
+- 三个系统**同时列出**，互不覆盖；某一系统读到并发情况时在该行追加 `+N`。
+- **打开医疗面板（WoundView）或任意小游戏时自动隐藏**，关闭后自动恢复。
+- **无芯片模式（`WorldGeneration.unchipped`）完全不显示**。
+- 可在配置 `[Hud] CornerHud = false` 关闭。
+
+### 多情况并列（不再相互覆盖）
+
+同一系统可能同时存在多个异常（例如室颤 + 利多卡因中毒 + 心肌缺血）。主处置取最紧急的一条，
+其余情况以「合并: …」的形式保留：
+
+```
+情况: 心室颤动：心脏无有效射血 (MAP 9, CO 0.1 L/min)　·　合并: 利多卡因中毒 6.4mg/L
+▶ 建议: 立即非同步除颤 200J；肾上腺素 20mL 静推；3 次后胺碘酮 20mL(150mg)
+```
+
+有并发情况时建议条自动由 1 行增高为 2 行；没有时保持 1 行，不占用额外屏幕空间。
+
+### 无芯片模式
+
+`WorldGeneration.unchipped` 为真时：面板建议条与右上角 HUD **全部隐藏**（组件仍在运行，
+装上芯片后立即恢复）。
+
 
 每个面板的建议条都**只读取**该 Mod 公开的遥测快照（`GetOrCreate(body).Sim.LastTelemetry` 等），
 不写入、不改状态，因此不会与 Mod 自身的存档/回放产生冲突。
@@ -67,6 +95,9 @@
 CardiacPanel = true      # 是否给心电面板注入
 NeuroPanel = true        # 是否给脑电面板注入
 RespirationPanel = true  # 是否给血气面板注入
+
+[Hud]
+CornerHud = true         # 右上角常驻状态 HUD
 ```
 
 ## 5. 目录结构

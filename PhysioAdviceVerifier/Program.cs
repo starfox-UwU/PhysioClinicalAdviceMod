@@ -34,6 +34,7 @@ namespace PhysioAdviceVerifier
             VerifyCardiac();
             VerifyNeuro();
             VerifyRespiration();
+            VerifyConcurrentFindings();
             VerifyDisplayContract();
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -376,6 +377,90 @@ namespace PhysioAdviceVerifier
 
             var dead = new RespContext { Alive = false };
             Check("Dead patient (resp)", RespirationAdvice.Evaluate(default, in dead), AdviceSeverity.Critical, "无生命体征", "停止给药");
+        }
+
+        // ------------------------------------------------------------------ concurrent findings
+        private static void VerifyConcurrentFindings()
+        {
+            var ctx = CardiacContext.Default;
+
+            // VF + lidocaine toxicity: the VF action must stay primary, but toxicity must not vanish.
+            var vfPlusTox = CardiacAdvice.Evaluate(
+                new CardiacState
+                {
+                    Rhythm = CardiacRhythm.VentricularFibrillation,
+                    MeanArterialPressure = 8f,
+                    CardiacOutputLpm = 0.1f,
+                    LidocaineMgL = 6.4f
+                }, in ctx);
+            Assert("VF keeps lidocaine toxicity visible", vfPlusTox.Tag == "心室颤动" && vfPlusTox.Extras.Contains("利多卡因中毒"),
+                vfPlusTox.ToTwoLineString());
+
+            // VF + amiodarone load.
+            var vfPlusAmio = CardiacAdvice.Evaluate(
+                new CardiacState
+                {
+                    Rhythm = CardiacRhythm.VentricularFibrillation,
+                    MeanArterialPressure = 8f,
+                    AmiodaroneMgL = 3.1f
+                }, in ctx);
+            Assert("VF keeps amiodarone load visible", vfPlusAmio.Extras.Contains("胺碘酮蓄积"),
+                vfPlusAmio.ToTwoLineString());
+
+            // Two findings must both be rendered (no overwrite).
+            var twoLine = vfPlusTox.ToTwoLineString();
+            Assert("Two findings render on two lines", twoLine.Contains("心室颤动") && twoLine.Contains("利多卡因中毒") && twoLine.Contains("\n▶ 建议: "),
+                twoLine.Replace("\n", " ⏎ "));
+
+            // Stable sinus + hypotension: MAP note belongs to the primary line, not duplicated.
+            var perfusing = CardiacAdvice.Evaluate(
+                new CardiacState
+                {
+                    Rhythm = CardiacRhythm.NormalSinus,
+                    HeartRateBpm = 88f,
+                    MeanArterialPressure = 58f,
+                    CardiacOutputLpm = 3.6f
+                }, in ctx);
+            Assert("Hypotension not duplicated in extras", perfusing.Tag == "灌注不足" && !perfusing.HasExtras,
+                perfusing.ToDisplayString());
+
+            // Neuro: status epilepticus + benzodiazepine withdrawal.
+            var sePlusWithdrawal = NeuroAdvice.Evaluate(
+                new NeuroState
+                {
+                    Pattern = EegPattern.StatusEpilepticusContinuous,
+                    TotalStatusDurationSec = 360f,
+                    CorticalExcitability = 50f,
+                    SeizureThreshold = 28f,
+                    BzdWithdrawalSeverity = 0.55f
+                }, NeuroContext.Default);
+            Assert("Status epilepticus keeps BZD withdrawal visible", sePlusWithdrawal.Extras.Contains("BZD 戒断"),
+                sePlusWithdrawal.ToTwoLineString());
+
+            // Neuro: pre-ictal excitability flagged next to a normal EEG.
+            var preIctal = NeuroAdvice.Evaluate(
+                new NeuroState
+                {
+                    Pattern = EegPattern.NormalAlphaBeta,
+                    CorticalExcitability = 38f,
+                    SeizureThreshold = 40f
+                }, NeuroContext.Default);
+            Assert("Pre-ictal excitability flagged on normal EEG", preIctal.Extras.Contains("兴奋"),
+                preIctal.ToTwoLineString());
+
+            // Respiration: pulmonary failure + hypoxaemia -> drainage stays primary, hypoxaemia visible.
+            var failPlusHypox = RespirationAdvice.Evaluate(
+                new RespState
+                {
+                    PaO2MmHg = 48f,
+                    PaCO2MmHg = 62f,
+                    BloodPh = 7.19f,
+                    FailureReason = PulmonaryFailureReason.SevereHemothorax,
+                    AcidBase = AcidBaseStatus.RespiratoryAcidosis
+                }, RespContext.Default);
+            Assert("Pulmonary failure keeps hypoxaemia visible",
+                failPlusHypox.Tag == "肺衰竭" && failPlusHypox.Extras.Contains("PaO2") && !failPlusHypox.Extras.Contains("肺衰竭"),
+                failPlusHypox.ToTwoLineString());
         }
 
         // ------------------------------------------------------------------ display

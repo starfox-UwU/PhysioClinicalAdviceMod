@@ -2,7 +2,7 @@ using System;
 
 namespace PhysioAdviceCore
 {
-    /// <summary>Clinical urgency used to colour the advice bar.</summary>
+    /// <summary>Clinical urgency used to colour the advice bar / corner HUD.</summary>
     public enum AdviceSeverity : byte
     {
         Normal = 0,
@@ -14,21 +14,49 @@ namespace PhysioAdviceCore
     /// <summary>
     /// One-line bedside impression ("what is happening right now") plus the recommended
     /// drug / instrument action, with mL dosing matched to each overhaul mod's pharmacokinetics.
+    ///
+    /// Tag    : 4-8 character label for the corner HUD (e.g. 心室颤动).
+    /// Extras : additional *concurrently present* findings that must not be hidden by the primary
+    ///          one (e.g. VF + lidocaine toxicity), joined by "，".
     /// </summary>
     public readonly struct Advice
     {
+        public readonly string Tag;
         public readonly string Impression;
         public readonly string Action;
         public readonly AdviceSeverity Severity;
+        public readonly string Extras;
 
-        public Advice(string impression, string action, AdviceSeverity severity)
+        public Advice(string impression, string action, AdviceSeverity severity, string tag = "", string extras = "")
         {
             Impression = impression ?? string.Empty;
             Action = action ?? string.Empty;
             Severity = severity;
+            Tag = tag ?? string.Empty;
+            Extras = extras ?? string.Empty;
         }
 
-        public string ToDisplayString() => "情况: " + Impression + "   ▶ 建议: " + Action;
+        public bool HasExtras => Extras.Length > 0;
+
+        /// <summary>Single rendered line (bar without concurrent findings, verifier output).</summary>
+        public string ToDisplayString()
+        {
+            string line = "情况: " + Impression;
+            if (HasExtras) line += "　·　合并: " + Extras;
+            return line + "   ▶ 建议: " + Action;
+        }
+
+        /// <summary>Two rendered lines, used when concurrent findings exist.</summary>
+        public string ToTwoLineString()
+        {
+            string line = "情况: " + Impression;
+            if (HasExtras) line += "　·　合并: " + Extras;
+            return line + "\n▶ 建议: " + Action;
+        }
+
+        public Advice WithExtras(string? extras) => new Advice(Impression, Action, Severity, Tag, extras);
+
+        public Advice WithTag(string? tag) => new Advice(Impression, Action, Severity, tag, Extras);
     }
 
     // ---------------------------------------------------------------------------------------

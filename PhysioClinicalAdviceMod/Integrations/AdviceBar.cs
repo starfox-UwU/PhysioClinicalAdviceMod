@@ -100,7 +100,7 @@ namespace PhysioClinicalAdvice
             tmp.overflowMode = TextOverflowModes.Ellipsis;
 
             var behaviour = barGo.AddComponent<AdviceBarBehaviour>();
-            behaviour.Initialize(kind, body, tmp, accent);
+            behaviour.Initialize(kind, body, tmp, background, accent);
 
             AdvicePlugin.Log.LogInfo($"[{kind}] 已在面板底部注入临床建议条。");
         }
